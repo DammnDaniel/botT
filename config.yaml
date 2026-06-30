@@ -1,0 +1,36 @@
+# --- Datos / mercado ---
+exchange: kraken            # MiCA-legal en Espana. NO binance (deja la UE el 1-jul-2026).
+symbol: BTC/EUR
+timeframe: 1h
+since: "2023-01-01T00:00:00Z"
+
+# --- Cartera ---
+starting_cash: 10000        # EUR ficticios para el backtest
+
+# --- Costes (realistas, o el backtest miente) ---
+taker_fee: 0.0026           # 0.26% taker tipico de Kraken
+slippage_bps: 5             # 5 puntos basicos adversos por operacion (simplificacion)
+
+# --- Riesgo ---
+max_gross_exposure: 1.0     # 1.0 = invertir como mucho el 100% del capital, sin apalancar
+min_order_notional: 10      # no operar por debajo de 10 EUR (evita churn)
+max_drawdown_halt: 0.25     # corta la operativa si el drawdown supera el 25%
+
+# --- Estrategia de ejemplo (cruce de medias) ---
+strategy:
+  fast: 24
+  slow: 72
+  allow_short: false
+
+# --- Analizador / scanner (modo sin operar) ---
+scan_symbols:
+  - BTC/EUR
+  - ETH/EUR
+  - SOL/EUR
+  - XRP/EUR
+  - ADA/EUR
+scanner:
+  fast: 24
+  slow: 72
+  rsi_period: 14
+  momentum_period: 24
