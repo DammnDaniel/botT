@@ -10,6 +10,9 @@ Eso es lo que hace que sea **escalable a dinero real sin reescribirlo**.
 > ⚠️ Esto es un punto de partida para **aprender y validar**, no una promesa de
 > rentabilidad. Lee **"La cruda realidad"** antes de poner un euro.
 
+> 📋 **¿Continuando el proyecto (o pasándoselo a otra IA)?** Lee **[PLAN.md](PLAN.md)**:
+> estado actual, invariantes que no romper y hoja de ruta por fases.
+
 ---
 
 ## Arquitectura (por qué cada pieza)
