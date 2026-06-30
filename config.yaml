@@ -34,3 +34,4 @@ scanner:
   slow: 72
   rsi_period: 14
   momentum_period: 24
+  htf_factor: 4          # timeframe superior por resampleo (1h -> 4h)

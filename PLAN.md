@@ -44,15 +44,19 @@ pasar de *backtest → paper → real* sea un **cambio de una pieza, no una rees
 | Estrategia de ejemplo (cruce de medias) — **didáctica, sin ventaja probada** | ✅ |
 | Analizador multi-par (SMA/RSI/momentum/ATR + ranking) | ✅ compila + prueba de humo OK |
 | Descarga de datos vía ccxt desde **Kraken** (incl. `--all`) | ✅ escrito (no ejecutado aún) |
+| **Validación walk-forward + Deflated/Probabilistic Sharpe** (Fase 1) | ✅ implementado + testeado (sintético) |
+| **Analizador avanzado**: EMA/MACD/Bollinger/ADX, multi-TF por resampleo, régimen, `--json`, alertas dry-run (Fase 2) | ✅ implementado + testeado |
+| **Realismo**: slippage según tamaño, sizing por volatilidad, backtest multi-símbolo (Fase 3) | ✅ implementado + testeado |
+| **Paper trading**: `LiveRunner` + fuentes de barras + persistencia de estado (Fase 4) | ✅ código + testeado con feed simulado (no corrido en vivo) |
+| **Export fiscal FIFO** (Fase 6 parcial) | ✅ implementado + testeado |
 
 ### Qué NO está hecho todavía (huecos principales)
 
-- ❌ **Validación walk-forward / out-of-sample** (Fase 1 — la más importante).
-- ❌ Datos reales descargados (hay que correr `download_data.py`).
-- ❌ Paper trading sobre datos en vivo (Fase 4).
-- ❌ Ejecución real `CcxtLiveExecution` (es un *stub* a propósito — Fase 5).
-- ❌ Persistencia de estado, reconexión, reconciliación, monitorización (Fases 4–6).
-- ❌ Export fiscal / registro FIFO (Fase 6).
+- ❌ Datos reales descargados (hay que correr `download_data.py` — necesita red).
+- ❌ Paper trading **corrido en vivo** (el código está; falta lanzarlo con `run_paper.py`).
+- ❌ Ejecución real `CcxtLiveExecution` (es un *stub* a propósito — **Fase 5**, requiere claves + go-ahead humano).
+- ❌ Reconexión/reconciliación robustas, dashboard, despliegue (Fases 5–6).
+- ❌ Backtest de cartera con **caja/margen compartidos** (el multi-símbolo actual son *sleeves* independientes).
 
 ---
 
@@ -186,13 +190,15 @@ python scripts/download_data.py            # baja el par único de config.yaml
 python run_backtest.py                     # métricas + comparación Buy & Hold
 ```
 
-**Verificación sin red ni dinero** (pruebas de humo recomendadas para CI):
-- Backtest end-to-end con datos sintéticos: construir una lista de `MarketEvent`,
-  envolverla en un feed en memoria, correr `BacktestEngine`, y comprobar que
-  `len(equity_curve) == len(bars)`, equity final finito y `trades > 0`.
-- Analizador: construir bars sintéticos con derivas distintas, comprobar que
-  `analyze_symbol` no devuelve `None` y que el par más alcista rankea primero.
-- Indicadores: `sma([1,2,3,4],2)==3.5`, `rsi([1..6],3)==100.0`, `momentum_pct([100,110],1)==10.0`.
+**Verificación sin red ni dinero** — hay una suite portable en el repo:
+
+```bash
+python tests/test_all.py    # 8 tests, sin red/ccxt/yaml; sale !=0 si algo falla
+```
+
+Cubre motor, analizador, validación walk-forward, realismo (Fase 3), live runner
+(Fase 4), export fiscal FIFO (Fase 6) y las 6 correcciones de la revisión
+adversarial. **Añade un test aquí con cada cambio** y mantén el suite en verde.
 
 **Comprobación de compilación:** `python -m py_compile run_backtest.py analyze.py
 scripts/download_data.py tradebot/*.py tradebot/strategy/*.py tradebot/execution/*.py`.
@@ -232,7 +238,10 @@ scripts/download_data.py tradebot/*.py tradebot/strategy/*.py tradebot/execution
 - **Trampas:** Kraken puede tardar (rate limit); algunos altcoins no tienen par
   `/EUR` (usa `/USD` o quítalos). El volumen de ccxt viene en unidades **base**.
 
-### Fase 1 — Validación honesta ⭐ (LA MÁS IMPORTANTE)
+### Fase 1 — Validación honesta ⭐ (LA MÁS IMPORTANTE) — ✅ HECHA
+> Implementado: `tradebot/validation.py` (ListFeed, `optimize`, `walk_forward`),
+> `metrics.py` (`probabilistic_sharpe_ratio`, `deflated_sharpe_ratio`), `run_walkforward.py`.
+> Pendiente del usuario: correrlo con datos reales (`python run_walkforward.py`).
 - **Objetivo:** dejar de creerte el backtest. Medir sobreajuste.
 - **Tareas:**
   1. Añadir `ListFeed(DataFeed)` en `feed.py` que envuelva una lista de `MarketEvent`
@@ -253,7 +262,10 @@ scripts/download_data.py tradebot/*.py tradebot/strategy/*.py tradebot/execution
   Reserva un *hold-out* final intocable. Más combinaciones probadas = más sobreajuste:
   declara siempre el nº de pruebas.
 
-### Fase 2 — Analizador más potente
+### Fase 2 — Analizador más potente — ✅ HECHA
+> Implementado: `indicators.py` (ema, macd_hist, bollinger_pctb, rolling_volatility,
+> adx), `analyzer.py` (resampleo multi-TF, régimen ADX, sub-scores), `analyze.py`
+> (`--json`, `--alert`), `alerts.py` (notificador dry-run, sin red).
 - **Objetivo:** mejor apoyo a la decisión + salida consumible por otra IA/herramienta.
 - **Tareas:**
   1. Más indicadores en `indicators.py`: `ema`, `macd`, Bollinger `%b`, `adx`,
@@ -270,7 +282,12 @@ scripts/download_data.py tradebot/*.py tradebot/strategy/*.py tradebot/execution
 - **Trampas:** el token NUNCA en el repo. El score sigue siendo heurística, no profecía;
   etiquétalo como tal en la salida.
 
-### Fase 3 — Realismo del backtest
+### Fase 3 — Realismo del backtest — ✅ HECHA (parcial honesta)
+> Implementado: slippage según tamaño (`simulated.py`, `impact_coef`), `price_field`
+> para fills al cierre, sizing por volatilidad (`risk.py` `target_volatility` +
+> motor que pasa la volatilidad), tope `max_order_notional`, backtest multi-símbolo
+> por *sleeves* (`portfolio_backtest.py`). PENDIENTE: cartera con caja/margen
+> compartidos y stop-loss por ATR (refactor mayor, deliberadamente diferido).
 - **Objetivo:** que el backtest no sea optimista; modelar capacidad.
 - **Tareas:**
   1. **Slippage dependiente del tamaño** en `simulated.py`:
@@ -286,7 +303,12 @@ scripts/download_data.py tradebot/*.py tradebot/strategy/*.py tradebot/execution
 - **Trampas:** el corto sin coste de financiación es irreal; si vas a shortear en
   serio, modélalo.
 
-### Fase 4 — Paper trading (datos en vivo, dinero ficticio)
+### Fase 4 — Paper trading (datos en vivo, dinero ficticio) — ✅ CÓDIGO HECHO
+> Implementado: `live_runner.py` (`LiveRunner`, `MockBarSource`, `CcxtBarSource`
+> con import perezoso, persistencia de estado atómica), `run_paper.py`. Testeado
+> con feed simulado (determinista, sobrevive reinicios). PENDIENTE del usuario:
+> lanzarlo en vivo (`python run_paper.py` — lee datos públicos, no envía órdenes).
+> PENDIENTE de código: reconexión/huecos robustos, recargar historial al reiniciar.
 - **Objetivo:** dress rehearsal real: fontanería, latencia, reconexión — sin riesgo.
 - **Tareas:**
   1. `LiveFeed(DataFeed)` que use ccxt (`fetch_ohlcv` del último cierre, o `ccxt.pro`
@@ -322,7 +344,10 @@ scripts/download_data.py tradebot/*.py tradebot/strategy/*.py tradebot/execution
   (b) capital que se pueda perder entero, (c) haber pasado fases 1–4. Exchange MiCA
   (Kraken/Coinbase), **no Binance**.
 
-### Fase 6 — Operación y cumplimiento
+### Fase 6 — Operación y cumplimiento — ⏳ PARCIAL (export fiscal hecho)
+> Implementado: `tax_export.py` (FIFO en EUR, comisiones imputadas, CSV con fechas
+> ISO). Testeado con casos conocidos. PENDIENTE: logging estructurado, dashboard,
+> despliegue, y swaps cripto-cripto valorados en EUR (el export actual asume par /EUR).
 - **Objetivo:** correr desatendido y declarar bien.
 - **Tareas:** logging estructurado; dashboard (Streamlit/Grafana) con equity/drawdown/
   exposición/desconexiones; despliegue en VPS región UE con reinicio automático y

@@ -40,3 +40,14 @@ class CSVHistoricFeed(DataFeed):
                 )
         bars.sort(key=lambda b: b.ts)
         return bars
+
+
+class ListFeed(DataFeed):
+    """Envuelve una lista de MarketEvent ya cargada en memoria. Util para correr
+    el motor sobre sub-ventanas (walk-forward) sin releer el CSV cada vez."""
+
+    def __init__(self, bars: list[MarketEvent]):
+        self._bars = bars
+
+    def load(self) -> list[MarketEvent]:
+        return self._bars

@@ -75,6 +75,22 @@ python analyze.py                        # informe rankeado
 Es el primer paso recomendado: útil desde el día 1, riesgo cero, y **el mismo
 código** sobre el que luego se construye el bot.
 
+## Comandos disponibles
+
+```bash
+python scripts/download_data.py --all   # baja todos los scan_symbols (Kraken)
+python analyze.py                        # informe del analizador (multi-TF + ADX + régimen)
+python analyze.py --json --alert         # exporta JSON y avisa del top-N (dry-run sin token)
+python run_backtest.py                   # backtest de la estrategia de ejemplo
+python run_walkforward.py                # validación out-of-sample + Deflated Sharpe ⭐
+python run_paper.py                      # paper trading en vivo (lee datos públicos, no opera real)
+python tests/test_all.py                 # suite de regresión (sin red, 8 tests)
+```
+
+Módulos nuevos: `validation.py` (walk-forward), `indicators.py` (EMA/MACD/Bollinger/ADX),
+`portfolio_backtest.py` (multi-símbolo), `live_runner.py` (paper), `tax_export.py` (FIFO),
+`alerts.py` (notificador). Estado completo y hoja de ruta en **[PLAN.md](PLAN.md)**.
+
 ## El camino a dinero real (no te saltes pasos)
 
 1. **Backtest con costes reales** — incluido (comisiones + slippage).

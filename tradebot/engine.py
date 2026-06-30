@@ -14,6 +14,7 @@ Pasar a papel/real = cambiar 'feed' (CSV -> WebSocket) y 'execution'
 """
 from __future__ import annotations
 
+from .indicators import atr_pct
 from .feed import DataFeed
 from .portfolio import Portfolio
 from .risk import RiskManager
@@ -56,11 +57,27 @@ class BacktestEngine:
                 self.halted = True
 
             # 4) Decision con datos SOLO hasta el cierre de esta barra
-            target = 0.0 if self.halted else self.strategy.target(bars[: i + 1])
+            history = bars[: i + 1]
+            target = 0.0 if self.halted else self.strategy.target(history)
+
+            # Volatilidad actual (solo si el riesgo la necesita para el sizing).
+            volatility = None
+            if getattr(self.risk, "target_volatility", None):
+                volatility = atr_pct(
+                    [b.high for b in history],
+                    [b.low for b in history],
+                    [b.close for b in history],
+                    14,
+                )
 
             # 5) Dimensionar la orden para la APERTURA de la barra siguiente
             pending = self.risk.build_order(
-                target, equity, bar.close, self.portfolio.position, bar.symbol, bar.ts
+                target, equity, bar.close, self.portfolio.position, bar.symbol, bar.ts,
+                volatility=volatility,
             )
+            if pending is not None:
+                # Liquidez de referencia = notional de ESTA barra (ya cerrada al
+                # decidir), no la de la barra de fill (seria futuro).
+                pending.ref_notional = bar.close * bar.volume
 
         return self.portfolio

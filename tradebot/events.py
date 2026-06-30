@@ -43,6 +43,10 @@ class OrderEvent:
     symbol: str
     side: Side
     quantity: float
+    # Liquidez de referencia (notional de una barra YA CERRADA) para el modelo de
+    # impacto de la ejecucion simulada. Lo fija quien crea la orden, evitando usar
+    # el volumen/cierre de la barra de fill (que serian futuro en backtest).
+    ref_notional: float | None = None
 
 
 @dataclass
